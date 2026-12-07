@@ -4,74 +4,66 @@ using UnityEngine.AI;
 
 public class GuardAI : MonoBehaviour
 {
-    public enum State { Patrol, Investigate, Combat, Flank, TakeCover }
-    public State currentState = State.Patrol;
+    public enum GuardState { Patrol, Investigate, Combat, Flank, TakeCover }
+    public GuardState currentState = GuardState.Patrol;
 
-    [Header("References")]
-    public Transform[] waypoints;
-    public Transform eyePoint;      // Empty child at head height (Y = 1.6)
-    public Transform muzzlePoint;   // GuardMuzzle at tip of AK47 barrel
-    public LineRenderer tracerLine;
-    public AudioSource gunAudio;
-    public AudioClip gunshotClip;
-    public LayerMask obstacleMask;  // Set to "Obstacle"
-
-    [Header("Health & Combat")]
+    [Header("Health")]
     public float maxHealth = 100f;
-    public float currentHealth;
-    public float viewDistance = 18f;
-    [Range(0f, 180f)] public float viewAngle = 110f;
-    public float attackRange = 14f;
-    public float fireRate = 0.45f;
-    public float bulletDamage = 12f;
+    private float currentHealth;
 
-    [Header("Movement Speeds")]
+    [Header("Patrol & Movement")]
+    public Transform[] waypoints;
     public float patrolSpeed = 2.0f;
-    public float alertSpeed = 3.8f;
+    public float chaseSpeed = 3.8f;
+    public float waypointWaitTime = 2.0f;
+
+    [Header("Detection & Combat")]
+    public Transform eyePoint;
+    public float sightRange = 18f;
+    public float fieldOfView = 110f;
+    public float hearingRange = 10f;
+    public float attackRange = 14f;
+    public float fireRate = 0.6f;
+    public float damage = 15f;
+    [Range(0f, 1f)] public float hitAccuracy = 0.7f;
+    public LayerMask obstructionMask;
+
+    [Header("Cover & Flanking")]
+    public Transform[] coverPoints;
+    public float flankDistance = 5f;
+
+    [Header("Audio")]
+    public AudioClip gunshotClip;
+    public AudioClip[] footstepClips;
 
     private NavMeshAgent agent;
+    private Animator anim;
+    private AudioSource audioSource;
     private Transform player;
-    private PlayerHealth playerHealth;
-    private int waypointIndex;
+
+    private int currentWaypointIndex = 0;
+    private float waitTimer = 0f;
+    private float fireTimer = 0f;
+    private float stateTimer = 0f;
     private Vector3 lastKnownPlayerPos;
-    private float nextFireTime;
-    private float stateTimer;
-    private bool isDead;
+    private bool isDead = false;
 
     void Start()
     {
-        agent = GetComponent<NavMeshAgent>();
         currentHealth = maxHealth;
+
+        agent = GetComponent<NavMeshAgent>();
+        anim = GetComponentInChildren<Animator>();
+        audioSource = GetComponent<AudioSource>();
 
         GameObject playerObj = GameObject.FindGameObjectWithTag("Player");
         if (playerObj != null)
-        {
             player = playerObj.transform;
-            playerHealth = playerObj.GetComponent<PlayerHealth>();
-        }
 
-        if (tracerLine != null)
-            tracerLine.enabled = false;
-
-        ApplyDifficultyScaling();
-        GoToNextWaypoint();
-    }
-
-    void ApplyDifficultyScaling()
-    {
-        int diff = MenuController.guardDifficulty; // 0 = Easy, 1 = Normal, 2 = Hard
-        if (diff == 0)
+        if (waypoints != null && waypoints.Length > 0)
         {
-            viewDistance *= 0.75f;
-            fireRate *= 1.4f;
-            bulletDamage *= 0.7f;
-        }
-        else if (diff == 2)
-        {
-            viewDistance *= 1.3f;
-            viewAngle = 135f;
-            fireRate *= 0.7f;
-            bulletDamage *= 1.35f;
+            agent.speed = patrolSpeed;
+            agent.SetDestination(waypoints[0].position);
         }
     }
 
@@ -79,262 +71,255 @@ public class GuardAI : MonoBehaviour
     {
         if (isDead || player == null) return;
 
-        bool canSee = CanSeePlayer();
-        if (canSee)
+        // Sync Animator Speed parameter and snap tiny residual velocities to 0
+        if (anim != null)
+        {
+            float moveSpeed = (agent.isStopped || agent.velocity.magnitude < 0.15f) ? 0f : agent.velocity.magnitude;
+            anim.SetFloat("Speed", moveSpeed);
+        }
+
+        bool canSeePlayer = CanSeePlayer();
+
+        if (canSeePlayer)
         {
             lastKnownPlayerPos = player.position;
-            if (currentState != State.Combat && currentState != State.Flank && currentState != State.TakeCover)
+            if (currentState != GuardState.Combat && currentState != GuardState.Flank && currentState != GuardState.TakeCover)
             {
-                SwitchState(currentHealth < maxHealth * 0.35f ? State.TakeCover : State.Combat);
+                SwitchState(GuardState.Combat);
             }
         }
 
         switch (currentState)
         {
-            case State.Patrol:      HandlePatrol(); break;
-            case State.Investigate: HandleInvestigate(); break;
-            case State.Combat:      HandleCombat(canSee); break;
-            case State.Flank:       HandleFlank(canSee); break;
-            case State.TakeCover:   HandleTakeCover(canSee); break;
+            case GuardState.Patrol:
+                HandlePatrol();
+                break;
+            case GuardState.Investigate:
+                HandleInvestigate();
+                break;
+            case GuardState.Combat:
+                HandleCombat(canSeePlayer);
+                break;
+            case GuardState.Flank:
+                HandleFlank();
+                break;
+            case GuardState.TakeCover:
+                HandleTakeCover();
+                break;
         }
     }
 
-    // --- STATE BEHAVIORS ---
+    void SwitchState(GuardState newState)
+    {
+        currentState = newState;
+        stateTimer = 0f;
+        agent.isStopped = false;
+
+        switch (newState)
+        {
+            case GuardState.Patrol:
+                agent.speed = patrolSpeed;
+                if (waypoints != null && waypoints.Length > 0)
+                    agent.SetDestination(waypoints[currentWaypointIndex].position);
+                break;
+            case GuardState.Investigate:
+                agent.speed = chaseSpeed;
+                agent.SetDestination(lastKnownPlayerPos);
+                break;
+            case GuardState.Combat:
+                agent.speed = chaseSpeed;
+                break;
+            case GuardState.Flank:
+                agent.speed = chaseSpeed;
+                Vector3 flankDir = (Random.value > 0.5f ? transform.right : -transform.right) * flankDistance;
+                if (NavMesh.SamplePosition(player.position + flankDir, out NavMeshHit hit, 4f, NavMesh.AllAreas))
+                    agent.SetDestination(hit.position);
+                break;
+            case GuardState.TakeCover:
+                agent.speed = chaseSpeed;
+                Transform bestCover = GetNearestCover();
+                if (bestCover != null)
+                    agent.SetDestination(bestCover.position);
+                break;
+        }
+    }
 
     void HandlePatrol()
     {
-        agent.speed = patrolSpeed;
-        if (waypoints.Length == 0) return;
+        if (waypoints == null || waypoints.Length == 0) return;
 
-        if (!agent.pathPending && agent.remainingDistance <= 0.6f)
+        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.2f)
         {
-            stateTimer += Time.deltaTime;
-            if (stateTimer >= 1.5f)
+            agent.isStopped = true;
+            waitTimer += Time.deltaTime;
+            if (waitTimer >= waypointWaitTime)
             {
-                stateTimer = 0f;
-                GoToNextWaypoint();
+                waitTimer = 0f;
+                agent.isStopped = false;
+                currentWaypointIndex = (currentWaypointIndex + 1) % waypoints.Length;
+                agent.SetDestination(waypoints[currentWaypointIndex].position);
             }
         }
     }
 
     void HandleInvestigate()
     {
-        agent.speed = alertSpeed;
-        if (!agent.pathPending && agent.remainingDistance <= 1.2f)
+        if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.3f)
         {
+            agent.isStopped = true;
             stateTimer += Time.deltaTime;
-            transform.Rotate(0f, 90f * Time.deltaTime, 0f);
-            if (stateTimer >= 3.5f)
-            {
-                stateTimer = 0f;
-                SwitchState(State.Patrol);
-                GoToNextWaypoint();
-            }
+            transform.Rotate(0f, 60f * Time.deltaTime, 0f);
+
+            if (stateTimer >= 4.0f)
+                SwitchState(GuardState.Patrol);
         }
     }
 
-    void HandleCombat(bool canSee)
+    void HandleCombat(bool canSeePlayer)
     {
-        agent.speed = alertSpeed;
+        if (!canSeePlayer)
+        {
+            SwitchState(GuardState.Investigate);
+            return;
+        }
+
         float dist = Vector3.Distance(transform.position, player.position);
+        Vector3 lookDir = (player.position - transform.position).normalized;
+        lookDir.y = 0f;
+        if (lookDir != Vector3.zero)
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(lookDir), Time.deltaTime * 10f);
 
-        if (currentHealth < maxHealth * 0.35f)
+        if (dist > attackRange)
         {
-            SwitchState(State.TakeCover);
-            return;
-        }
-
-        if (!canSee)
-        {
-            stateTimer += Time.deltaTime;
-            agent.SetDestination(lastKnownPlayerPos);
-            if (stateTimer >= 3.0f)
-            {
-                stateTimer = 0f;
-                SwitchState(State.Investigate);
-            }
-            return;
-        }
-
-        stateTimer = 0f;
-        FaceTarget(player.position);
-
-        if (dist > attackRange * 0.85f)
-        {
+            agent.isStopped = false;
             agent.SetDestination(player.position);
         }
         else
         {
-            agent.ResetPath();
-            TryShootPlayer();
-
-            if (Random.value < 0.005f)
-                StartFlank();
-        }
-    }
-
-    void StartFlank()
-    {
-        Vector3 sideDir = (Random.value > 0.5f ? transform.right : -transform.right) * 6f;
-        Vector3 flankTarget = player.position + sideDir;
-        if (NavMesh.SamplePosition(flankTarget, out NavMeshHit hit, 4f, NavMesh.AllAreas))
-        {
-            agent.SetDestination(hit.position);
-            SwitchState(State.Flank);
-        }
-    }
-
-    void HandleFlank(bool canSee)
-    {
-        agent.speed = alertSpeed * 1.15f;
-        if (canSee && Time.time >= nextFireTime)
-            TryShootPlayer();
-
-        if (!agent.pathPending && agent.remainingDistance <= 1.0f)
-            SwitchState(State.Combat);
-    }
-
-    void HandleTakeCover(bool canSee)
-    {
-        agent.speed = alertSpeed * 1.2f;
-        if (!agent.pathPending && agent.remainingDistance <= 0.8f)
-        {
-            FaceTarget(lastKnownPlayerPos);
-            if (canSee) TryShootPlayer();
+            agent.isStopped = true;
+            fireTimer += Time.deltaTime;
+            if (fireTimer >= fireRate)
+            {
+                fireTimer = 0f;
+                ShootAtPlayer();
+            }
 
             stateTimer += Time.deltaTime;
-            if (stateTimer >= 4.0f)
+            if (stateTimer >= 3.5f)
             {
-                stateTimer = 0f;
-                SwitchState(State.Combat);
+                SwitchState(Random.value > 0.5f ? GuardState.Flank : GuardState.TakeCover);
             }
         }
     }
 
-    // --- SENSES, COMBAT & DAMAGE ---
+    void HandleFlank()
+    {
+        stateTimer += Time.deltaTime;
+        if ((!agent.pathPending && agent.remainingDistance <= 0.5f) || stateTimer >= 4.0f)
+            SwitchState(GuardState.Combat);
+    }
+
+    void HandleTakeCover()
+    {
+        stateTimer += Time.deltaTime;
+        if ((!agent.pathPending && agent.remainingDistance <= 0.5f) || stateTimer >= 3.0f)
+            SwitchState(GuardState.Combat);
+    }
 
     bool CanSeePlayer()
     {
         Vector3 origin = eyePoint != null ? eyePoint.position : transform.position + Vector3.up * 1.6f;
-        Vector3 target = player.position + Vector3.up * 1.0f;
+        Vector3 target = player.position + Vector3.up * 0.5f;
         Vector3 dir = target - origin;
         float dist = dir.magnitude;
 
-        if (dist > viewDistance) return false;
-        if (Vector3.Angle(transform.forward, dir.normalized) > viewAngle * 0.5f) return false;
-        if (Physics.Raycast(origin, dir.normalized, dist, obstacleMask)) return false;
+        if (dist > sightRange) return false;
+        if (Vector3.Angle(transform.forward, dir.normalized) > fieldOfView * 0.5f) return false;
+        if (Physics.Raycast(origin, dir.normalized, dist, obstructionMask)) return false;
 
         return true;
+    }
+
+    void ShootAtPlayer()
+    {
+        if (audioSource != null && gunshotClip != null)
+            audioSource.PlayOneShot(gunshotClip);
+
+        Vector3 baseOrigin = eyePoint != null ? eyePoint.position : transform.position + Vector3.up * 1.4f;
+        Vector3 origin = baseOrigin + transform.forward * 0.75f;
+        Vector3 targetCenter = player.position;
+        Vector3 dir = (targetCenter - origin).normalized;
+
+        if (Random.value > hitAccuracy)
+            return;
+
+        if (Physics.SphereCast(origin, 0.25f, dir, out RaycastHit hit, attackRange + 5f, ~0, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.transform.root.CompareTag("Player"))
+            {
+                hit.transform.SendMessageUpwards("TakeDamage", damage, SendMessageOptions.DontRequireReceiver);
+            }
+        }
+    }
+
+    Transform GetNearestCover()
+    {
+        if (coverPoints == null || coverPoints.Length == 0) return null;
+        Transform nearest = null;
+        float minDist = Mathf.Infinity;
+
+        foreach (Transform cp in coverPoints)
+        {
+            if (cp == null) continue;
+            float d = Vector3.Distance(transform.position, cp.position);
+            if (d < minDist)
+            {
+                minDist = d;
+                nearest = cp;
+            }
+        }
+        return nearest;
     }
 
     public void HearNoise(Vector3 noisePosition)
     {
         if (isDead) return;
-        if (currentState == State.Patrol || currentState == State.Investigate)
+        if (Vector3.Distance(transform.position, noisePosition) <= hearingRange && currentState == GuardState.Patrol)
         {
             lastKnownPlayerPos = noisePosition;
-            stateTimer = 0f;
-            agent.SetDestination(noisePosition);
-            SwitchState(State.Investigate);
+            SwitchState(GuardState.Investigate);
         }
-    }
-
-    void TryShootPlayer()
-    {
-        if (Time.time < nextFireTime) return;
-        nextFireTime = Time.time + fireRate;
-
-        Vector3 origin = muzzlePoint != null ? muzzlePoint.position : transform.position + Vector3.up * 1.5f;
-        Vector3 spread = Random.insideUnitSphere * 0.35f;
-        Vector3 dir = ((player.position + Vector3.up * 1.0f + spread) - origin).normalized;
-
-        Vector3 endPoint = origin + dir * attackRange;
-        if (Physics.Raycast(origin, dir, out RaycastHit hit, attackRange))
-        {
-            endPoint = hit.point;
-            if (hit.transform.CompareTag("Player") || hit.transform.GetComponentInParent<PlayerHealth>() != null)
-            {
-                playerHealth?.TakeDamage(bulletDamage);
-            }
-        }
-
-        if (gunAudio != null && gunshotClip != null)
-            gunAudio.PlayOneShot(gunshotClip);
-
-        if (tracerLine != null)
-            StartCoroutine(ShowTracer(origin, endPoint));
-    }
-
-    IEnumerator ShowTracer(Vector3 start, Vector3 end)
-    {
-        tracerLine.enabled = true;
-        tracerLine.SetPosition(0, start);
-        tracerLine.SetPosition(1, end);
-        yield return new WaitForSeconds(0.05f);
-        tracerLine.enabled = false;
     }
 
     public void TakeDamage(float amount)
     {
         if (isDead) return;
+
         currentHealth -= amount;
 
-        if (player != null)
+        // If shot from behind or outside FOV while patrolling, immediately turn to engage
+        if (currentHealth > 0f && player != null && currentState == GuardState.Patrol)
         {
             lastKnownPlayerPos = player.position;
-            if (currentState == State.Patrol || currentState == State.Investigate)
-                SwitchState(currentHealth < maxHealth * 0.35f ? State.TakeCover : State.Combat);
+            SwitchState(GuardState.Combat);
         }
 
         if (currentHealth <= 0f)
         {
             isDead = true;
+            agent.isStopped = true;
             agent.enabled = false;
-            Collider col = GetComponent<Collider>();
-            if (col != null) col.enabled = false;
-            Destroy(gameObject, 2f);
+            gameObject.SetActive(false);
         }
     }
 
-    void SwitchState(State newState)
+    // Silences Starter Assets OnFootstep AnimationEvent and plays optional footstep SFX
+    public void OnFootstep(AnimationEvent animationEvent)
     {
-        currentState = newState;
-        if (newState == State.TakeCover)
+        if (animationEvent.animatorClipInfo.weight > 0.5f && footstepClips != null && footstepClips.Length > 0)
         {
-            Transform bestCover = FindNearestCover();
-            if (bestCover != null) agent.SetDestination(bestCover.position);
+            AudioClip clip = footstepClips[Random.Range(0, footstepClips.Length)];
+            AudioSource.PlayClipAtPoint(clip, transform.position, 0.3f);
         }
-    }
-
-    Transform FindNearestCover()
-    {
-        GameObject[] covers = GameObject.FindGameObjectsWithTag("CoverPoint");
-        Transform best = null;
-        float closest = Mathf.Infinity;
-        foreach (GameObject c in covers)
-        {
-            float d = Vector3.Distance(transform.position, c.transform.position);
-            if (d < closest)
-            {
-                closest = d;
-                best = c.transform;
-            }
-        }
-        return best;
-    }
-
-    void GoToNextWaypoint()
-    {
-        if (waypoints.Length == 0) return;
-        agent.SetDestination(waypoints[waypointIndex].position);
-        waypointIndex = (waypointIndex + 1) % waypoints.Length;
-    }
-
-    void FaceTarget(Vector3 targetPos)
-    {
-        Vector3 lookDir = (targetPos - transform.position);
-        lookDir.y = 0f;
-        if (lookDir.sqrMagnitude > 0.01f)
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(lookDir), Time.deltaTime * 10f);
     }
 }
