@@ -24,7 +24,7 @@ public class GuardAI : MonoBehaviour
     public float fieldOfView = 110f;
     public float hearingRange = 10f;
     public float attackRange = 14f;
-    public float fireRate = 0.75f;
+    public float fireRate = 0.65f;
     public float damage = 12f;
     [Range(0f, 1f)] public float hitAccuracy = 0.65f;
     public LayerMask obstructionMask;
@@ -33,9 +33,14 @@ public class GuardAI : MonoBehaviour
     public Transform[] coverPoints;
     public float flankDistance = 5f;
 
-    [Header("Audio")]
+    [Header("Audio & VFX")]
     public AudioClip gunshotClip;
     public AudioClip[] footstepClips;
+    public float patrolStepInterval = 0.55f;
+    public float chaseStepInterval = 0.35f;
+    public Transform muzzlePoint;
+    public GameObject muzzleFlashPrefab;
+    public GameObject eliminationVFXPrefab;
 
     private NavMeshAgent agent;
     private Animator anim;
@@ -46,6 +51,7 @@ public class GuardAI : MonoBehaviour
     private float waitTimer = 0f;
     private float fireTimer = 0f;
     private float stateTimer = 0f;
+    private float stepTimer = 0f;
     private Vector3 lastKnownPlayerPos;
     private bool isDead = false;
 
@@ -72,11 +78,12 @@ public class GuardAI : MonoBehaviour
     {
         if (isDead || player == null) return;
 
+        float currentSpeed = (agent.isStopped || agent.velocity.magnitude < 0.15f) ? 0f : agent.velocity.magnitude;
+
         if (anim != null)
-        {
-            float moveSpeed = (agent.isStopped || agent.velocity.magnitude < 0.15f) ? 0f : agent.velocity.magnitude;
-            anim.SetFloat("Speed", moveSpeed);
-        }
+            anim.SetFloat("Speed", currentSpeed);
+
+        HandleFootstepAudio(currentSpeed);
 
         bool canSeePlayer = CanSeePlayer();
 
@@ -106,6 +113,25 @@ public class GuardAI : MonoBehaviour
             case GuardState.TakeCover:
                 HandleTakeCover();
                 break;
+        }
+    }
+
+    void HandleFootstepAudio(float speed)
+    {
+        if (speed <= 0.2f || footstepClips == null || footstepClips.Length == 0 || audioSource == null)
+        {
+            stepTimer = 0f;
+            return;
+        }
+
+        float interval = speed > (patrolSpeed + 0.5f) ? chaseStepInterval : patrolStepInterval;
+        stepTimer += Time.deltaTime;
+
+        if (stepTimer >= interval)
+        {
+            stepTimer = 0f;
+            AudioClip clip = footstepClips[Random.Range(0, footstepClips.Length)];
+            audioSource.PlayOneShot(clip, 0.35f);
         }
     }
 
@@ -247,6 +273,14 @@ public class GuardAI : MonoBehaviour
 
         Vector3 baseOrigin = eyePoint != null ? eyePoint.position : transform.position + Vector3.up * 1.4f;
         Vector3 origin = baseOrigin + transform.forward * 0.75f;
+
+        if (muzzleFlashPrefab != null)
+        {
+            Vector3 flashPos = muzzlePoint != null ? muzzlePoint.position : origin;
+            Quaternion flashRot = muzzlePoint != null ? muzzlePoint.rotation : transform.rotation;
+            Instantiate(muzzleFlashPrefab, flashPos, flashRot);
+        }
+
         Vector3 targetCenter = player.position;
         Vector3 dir = (targetCenter - origin).normalized;
 
@@ -309,6 +343,9 @@ public class GuardAI : MonoBehaviour
             agent.isStopped = true;
             agent.enabled = false;
 
+            if (eliminationVFXPrefab != null)
+                Instantiate(eliminationVFXPrefab, transform.position + Vector3.up * 1.0f, Quaternion.identity);
+
             if (ScoreManager.Instance != null)
                 ScoreManager.Instance.AddScore(scoreValue);
 
@@ -318,10 +355,6 @@ public class GuardAI : MonoBehaviour
 
     public void OnFootstep(AnimationEvent animationEvent)
     {
-        if (animationEvent.animatorClipInfo.weight > 0.5f && footstepClips != null && footstepClips.Length > 0)
-        {
-            AudioClip clip = footstepClips[Random.Range(0, footstepClips.Length)];
-            AudioSource.PlayClipAtPoint(clip, transform.position, 0.3f);
-        }
+        // Kept empty to prevent AnimationEvent errors if clips trigger OnFootstep
     }
 }
