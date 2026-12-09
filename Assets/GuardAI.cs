@@ -7,8 +7,9 @@ public class GuardAI : MonoBehaviour
     public enum GuardState { Patrol, Investigate, Combat, Flank, TakeCover }
     public GuardState currentState = GuardState.Patrol;
 
-    [Header("Health")]
+    [Header("Health & Scoring")]
     public float maxHealth = 100f;
+    public int scoreValue = 100;
     private float currentHealth;
 
     [Header("Patrol & Movement")]
@@ -23,9 +24,9 @@ public class GuardAI : MonoBehaviour
     public float fieldOfView = 110f;
     public float hearingRange = 10f;
     public float attackRange = 14f;
-    public float fireRate = 0.6f;
-    public float damage = 15f;
-    [Range(0f, 1f)] public float hitAccuracy = 0.7f;
+    public float fireRate = 0.75f;
+    public float damage = 12f;
+    [Range(0f, 1f)] public float hitAccuracy = 0.65f;
     public LayerMask obstructionMask;
 
     [Header("Cover & Flanking")]
@@ -71,7 +72,6 @@ public class GuardAI : MonoBehaviour
     {
         if (isDead || player == null) return;
 
-        // Sync Animator Speed parameter and snap tiny residual velocities to 0
         if (anim != null)
         {
             float moveSpeed = (agent.isStopped || agent.velocity.magnitude < 0.15f) ? 0f : agent.velocity.magnitude;
@@ -297,7 +297,6 @@ public class GuardAI : MonoBehaviour
 
         currentHealth -= amount;
 
-        // If shot from behind or outside FOV while patrolling, immediately turn to engage
         if (currentHealth > 0f && player != null && currentState == GuardState.Patrol)
         {
             lastKnownPlayerPos = player.position;
@@ -309,11 +308,14 @@ public class GuardAI : MonoBehaviour
             isDead = true;
             agent.isStopped = true;
             agent.enabled = false;
+
+            if (ScoreManager.Instance != null)
+                ScoreManager.Instance.AddScore(scoreValue);
+
             gameObject.SetActive(false);
         }
     }
 
-    // Silences Starter Assets OnFootstep AnimationEvent and plays optional footstep SFX
     public void OnFootstep(AnimationEvent animationEvent)
     {
         if (animationEvent.animatorClipInfo.weight > 0.5f && footstepClips != null && footstepClips.Length > 0)
