@@ -29,7 +29,7 @@ public class PlayerHealth : MonoBehaviour
     {
         if (isDead || playerWon) return;
 
-        // Check if all active guards have been eliminated
+        // Win Path 1: Eliminate all active guards
         if (FindObjectsByType<GuardAI>(FindObjectsSortMode.None).Length == 0)
         {
             Win();
@@ -58,6 +58,7 @@ public class PlayerHealth : MonoBehaviour
         UpdateHPUI();
     }
 
+    // Win Path 2: Called by MissionObjective.cs when interacting with the control room object
     public void Win()
     {
         if (isDead || playerWon) return;
