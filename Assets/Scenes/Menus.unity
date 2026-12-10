@@ -4978,7 +4978,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &1649446204
 RectTransform:
   m_ObjectHideFlags: 0
@@ -6113,7 +6113,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 60}
+  m_AnchoredPosition: {x: 36, y: -23.25}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &2110562542
@@ -6136,7 +6136,26 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Credits Body
+  m_text: 'https://gamedevtraum.itch.io/basic-first-person-controller-for-unity
+
+    https://assetstore.unity.com/packages/3d/props/guns/free-pack-gun-308387?srsltid=AU7gw4UxFu_1nskMu8mnrPAkhAV_xJ2X_WhVDhYl94RBIq8s07ghtSR3
+
+    https://learn.unity.com/tutorial/let-s-try-shooting-with-raycasts
+
+    https://assetstore.unity.com/packages/audio/sound-fx/weapons/free-weapon-sound-effects-388474
+
+    https://assetstore.unity.com/packages/2d/textures-materials/concrete/yughues-free-concrete-materials-12951
+
+    https://assetstore.unity.com/packages/3d/characters/humanoids/humans/insurgent-urban-277398
+
+    https://assetstore.unity.com/packages/3d/characters/first-person-third-person-character-controllers-196526
+
+    https://assetstore.unity.com/packages/3d/props/exterior/crates-and-barrels-pack-volume-1-free-version-128829
+
+    https://assetstore.unity.com/packages/3d/props/interior/office-pack-free-258600
+
+    C#
+    Scripts by Gemini'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -6202,7 +6221,7 @@ MonoBehaviour:
   m_VertexBufferAutoSizeReduction: 0
   m_useMaxVisibleDescender: 1
   m_pageToDisplay: 1
-  m_margin: {x: 0, y: 0, z: 0, w: 0}
+  m_margin: {x: -232.04855, y: -128.8269, z: -167.54688, w: -103.87892}
   m_isUsingLegacyAnimationComponent: 0
   m_isVolumetricText: 0
   m_hasFontAssetChanged: 0
