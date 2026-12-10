@@ -1,98 +1,142 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 using TMPro;
 
 public class MenuController : MonoBehaviour
 {
-    [Header("Menu Panels")]
-    public GameObject startMenuPanel;
+    [Header("Menu Scene Panels")]
+    public GameObject mainMenuPanel;
     public GameObject optionsMenuPanel;
-    public GameObject creditsMenuPanel;
-    public GameObject gameOverMenuPanel;
+    public GameObject creditMenuPanel;
+    public GameObject gameOverPanel;
+    public TextMeshProUGUI gameOverTitleText;
 
-    [Header("Game-Over UI")]
-    public TMP_Text gameOverResultText; // Displays "MISSION COMPLETE" or "OPERATIVE KIA"
+    [Header("Gameplay Pause Panel")]
+    public GameObject pausePanel;
 
-    [Header("Options UI (Optional)")]
-    public Slider volumeSlider;
-    public TMP_Dropdown difficultyDropdown;
+    [Header("Scene Names")]
+    public string gameSceneName = "Arena";
+    public string menuSceneName = "Menus";
 
-    public static int guardDifficulty = 1; // 0 = Easy, 1 = Normal, 2 = Hard
+    private bool isPaused = false;
 
     void Start()
     {
         Time.timeScale = 1f;
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        isPaused = false;
 
-        if (PlayerHealth.isGameOver)
+        string activeScene = SceneManager.GetActiveScene().name;
+
+        if (activeScene == menuSceneName)
         {
-            PlayerHealth.isGameOver = false;
-            ShowGameOverMenu();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            if (optionsMenuPanel != null) optionsMenuPanel.SetActive(false);
+            if (creditMenuPanel != null) creditMenuPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
+
+            if (PlayerHealth.isGameOver)
+            {
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+                if (gameOverPanel != null) gameOverPanel.SetActive(true);
+
+                if (gameOverTitleText != null)
+                {
+                    gameOverTitleText.text = PlayerHealth.playerWon ? "MISSION ACCOMPLISHED" : "MISSION FAILED";
+                }
+            }
+            else
+            {
+                if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+                if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            }
         }
         else
         {
-            ShowStartMenu();
+            if (pausePanel != null) pausePanel.SetActive(false);
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
         }
     }
 
-    // --- PANEL NAVIGATION ---
-
-    public void ShowStartMenu()
+    void Update()
     {
-        SetAllPanelsFalse();
-        if (startMenuPanel != null) startMenuPanel.SetActive(true);
+        if (SceneManager.GetActiveScene().name == menuSceneName) return;
+
+        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.P))
+        {
+            if (isPaused)
+                ResumeGame();
+            else
+                PauseGame();
+        }
     }
-
-    public void ShowOptionsMenu()
-    {
-        SetAllPanelsFalse();
-        if (optionsMenuPanel != null) optionsMenuPanel.SetActive(true);
-    }
-
-    public void ShowCreditsMenu()
-    {
-        SetAllPanelsFalse();
-        if (creditsMenuPanel != null) creditsMenuPanel.SetActive(true);
-    }
-
-    public void ShowGameOverMenu()
-    {
-        SetAllPanelsFalse();
-        if (gameOverMenuPanel != null) gameOverMenuPanel.SetActive(true);
-
-        if (gameOverResultText != null)
-            gameOverResultText.text = PlayerHealth.playerWon ? "MISSION COMPLETE" : "MISSION FAILED";
-    }
-
-    private void SetAllPanelsFalse()
-    {
-        if (startMenuPanel != null) startMenuPanel.SetActive(false);
-        if (optionsMenuPanel != null) optionsMenuPanel.SetActive(false);
-        if (creditsMenuPanel != null) creditsMenuPanel.SetActive(false);
-        if (gameOverMenuPanel != null) gameOverMenuPanel.SetActive(false);
-    }
-
-    // --- SCENE & OPTIONS ACTIONS ---
 
     public void PlayGame()
     {
-        SceneManager.LoadScene("Arena");
+        PlayerHealth.isGameOver = false;
+        PlayerHealth.playerWon = false;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(gameSceneName);
     }
 
-    public void SetMasterVolume(float volume)
+    public void OpenOptions()
     {
-        AudioListener.volume = volume;
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+        if (optionsMenuPanel != null) optionsMenuPanel.SetActive(true);
     }
 
-    public void SetDifficulty(int index)
+    public void OpenCredits()
     {
-        guardDifficulty = index;
+        if (mainMenuPanel != null) mainMenuPanel.SetActive(false);
+        if (creditMenuPanel != null) creditMenuPanel.SetActive(true);
+    }
+
+    public void ReturnToMainMenu()
+    {
+        PlayerHealth.isGameOver = false;
+        PlayerHealth.playerWon = false;
+        Time.timeScale = 1f;
+
+        if (SceneManager.GetActiveScene().name == menuSceneName)
+        {
+            if (optionsMenuPanel != null) optionsMenuPanel.SetActive(false);
+            if (creditMenuPanel != null) creditMenuPanel.SetActive(false);
+            if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
+            if (mainMenuPanel != null) mainMenuPanel.SetActive(true);
+        }
+        else
+        {
+            SceneManager.LoadScene(menuSceneName);
+        }
+    }
+
+    public void PauseGame()
+    {
+        isPaused = true;
+        if (pausePanel != null) pausePanel.SetActive(true);
+        Time.timeScale = 0f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+    }
+
+    public void ResumeGame()
+    {
+        isPaused = false;
+        if (pausePanel != null) pausePanel.SetActive(false);
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
     }
 
     public void QuitGame()
     {
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
     }
 }

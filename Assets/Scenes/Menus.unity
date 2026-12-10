@@ -720,7 +720,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 168273724}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: PlayGame
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &168273724
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1133,7 +1145,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 278961541}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: OpenOptions
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &278961541
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1820,7 +1844,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 419330800}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: ReturnToMainMenu
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &419330800
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2562,7 +2598,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &872970372
 RectTransform:
   m_ObjectHideFlags: 0
@@ -3533,7 +3569,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1233392490}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: ReturnToMainMenu
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1233392490
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4082,7 +4130,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1391423955}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: QuitGame
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1391423955
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4240,13 +4300,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 18dc10b128a0b4fb59ca0aace4df19d1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MenuController
-  startMenuPanel: {fileID: 872970371}
+  mainMenuPanel: {fileID: 872970371}
   optionsMenuPanel: {fileID: 1546950065}
-  creditsMenuPanel: {fileID: 1649446203}
-  gameOverMenuPanel: {fileID: 1953236555}
-  gameOverResultText: {fileID: 531512899}
-  volumeSlider: {fileID: 395429339}
-  difficultyDropdown: {fileID: 226942338}
+  creditMenuPanel: {fileID: 1649446203}
+  gameOverPanel: {fileID: 1953236555}
+  gameOverTitleText: {fileID: 531512899}
+  pausePanel: {fileID: 896476563}
+  gameSceneName: Arena
+  menuSceneName: Menus
 --- !u!1 &1422526051
 GameObject:
   m_ObjectHideFlags: 0
@@ -4849,7 +4910,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1590363692}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: ResumeGame
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1590363692
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5459,7 +5532,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1780601924}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: ReturnToMainMenu
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1780601924
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5580,7 +5665,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 1791438852}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1406801335}
+        m_TargetAssemblyTypeName: MenuController, Assembly-CSharp
+        m_MethodName: OpenCredits
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &1791438852
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5773,7 +5870,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1953236556
 RectTransform:
   m_ObjectHideFlags: 0
