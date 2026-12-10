@@ -3548,7 +3548,7 @@ MonoBehaviour:
   range: 100
   fireRate: 0.12
   magSize: 30
-  reserveAmmo: 200
+  reserveAmmo: 500
   reloadTime: 1.5
   gunshotNoiseRadius: 25
 --- !u!114 &1395158533
