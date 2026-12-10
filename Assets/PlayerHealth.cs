@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.SceneManagement;
 using TMPro;
 
@@ -12,27 +11,38 @@ public class PlayerHealth : MonoBehaviour
     public float maxHealth = 100f;
     public float currentHealth;
 
-    [Header("HUD References")]
-    public Slider hpSlider;
-    public TMP_Text hpText;
-    public string menusSceneName = "Menus";
+    [Header("UI & Scene Flow")]
+    public TextMeshProUGUI hpText;
+    public string menuSceneName = "Menus";
 
-    private bool isDead;
+    private bool isDead = false;
 
     void Start()
     {
         isGameOver = false;
         playerWon = false;
         currentHealth = maxHealth;
-        UpdateHealthUI();
+        UpdateHPUI();
+    }
+
+    void Update()
+    {
+        if (isDead || playerWon) return;
+
+        // Check if all active guards have been eliminated
+        if (FindObjectsByType<GuardAI>(FindObjectsSortMode.None).Length == 0)
+        {
+            Win();
+        }
     }
 
     public void TakeDamage(float amount)
     {
-        if (isDead) return;
+        if (isDead || playerWon) return;
 
-        currentHealth = Mathf.Clamp(currentHealth - amount, 0f, maxHealth);
-        UpdateHealthUI();
+        currentHealth -= amount;
+        currentHealth = Mathf.Clamp(currentHealth, 0f, maxHealth);
+        UpdateHPUI();
 
         if (currentHealth <= 0f)
         {
@@ -40,29 +50,49 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
-    void UpdateHealthUI()
+    public void Heal(float amount)
     {
-        if (hpSlider != null)
-        {
-            hpSlider.maxValue = maxHealth;
-            hpSlider.value = currentHealth;
-        }
-        if (hpText != null)
-        {
-            hpText.text = $"{Mathf.CeilToInt(currentHealth)} HP";
-        }
+        if (isDead || playerWon) return;
+
+        currentHealth = Mathf.Clamp(currentHealth + amount, 0f, maxHealth);
+        UpdateHPUI();
     }
 
-    void Die()
+    public void Win()
     {
-        isDead = true;
+        if (isDead || playerWon) return;
         isGameOver = true;
-        playerWon = false;
+        playerWon = true;
 
         Time.timeScale = 1f;
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
 
-        SceneManager.LoadScene(menusSceneName);
+        SceneManager.LoadScene(menuSceneName);
+    }
+
+    void Die()
+    {
+        if (isDead || playerWon) return;
+        isDead = true;
+        isGameOver = true;
+        playerWon = false;
+
+        if (ScoreManager.Instance != null)
+        {
+            ScoreManager.Instance.RegisterDeath();
+        }
+
+        Time.timeScale = 1f;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+
+        SceneManager.LoadScene(menuSceneName);
+    }
+
+    void UpdateHPUI()
+    {
+        if (hpText != null)
+            hpText.text = $"{Mathf.CeilToInt(currentHealth)} HP";
     }
 }

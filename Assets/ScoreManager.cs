@@ -11,9 +11,17 @@ public class ScoreManager : MonoBehaviour
     public int currentScore = 0;
     public int maxLeaderboardEntries = 5;
 
+    [Header("Match Stats (Session Only)")]
+    public int totalKills = 0;
+    public int totalDeaths = 0;
+    public int shotsFired = 0;
+    public int shotsHit = 0;
+
     [Header("Optional Scene UI References")]
     public TextMeshProUGUI hudScoreText;
     public TextMeshProUGUI leaderboardText;
+    public TextMeshProUGUI kdStatsText;
+    public TextMeshProUGUI accuracyText;
 
     private const string HighScoreKeyPrefix = "PrototypeD_HighScore_";
 
@@ -21,9 +29,10 @@ public class ScoreManager : MonoBehaviour
     {
         if (Instance != null && Instance != this)
         {
-            // Transfer scene-specific UI references from the new scene's manager before destroying duplicate
             if (hudScoreText != null) Instance.hudScoreText = hudScoreText;
             if (leaderboardText != null) Instance.leaderboardText = leaderboardText;
+            if (kdStatsText != null) Instance.kdStatsText = kdStatsText;
+            if (accuracyText != null) Instance.accuracyText = accuracyText;
             Instance.RefreshUI();
             Destroy(gameObject);
             return;
@@ -47,10 +56,14 @@ public class ScoreManager : MonoBehaviour
 
     void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        // Reset score automatically when entering the gameplay arena (any scene not named "Menus")
+        // Reset score and match K/D + Accuracy whenever starting a new arena run
         if (scene.name != "Menus")
         {
             currentScore = 0;
+            totalKills = 0;
+            totalDeaths = 0;
+            shotsFired = 0;
+            shotsHit = 0;
         }
         RefreshUI();
     }
@@ -58,13 +71,31 @@ public class ScoreManager : MonoBehaviour
     public void AddScore(int points)
     {
         currentScore += points;
+        totalKills++;
         SaveScoreToLeaderboard(currentScore);
+        RefreshUI();
+    }
+
+    public void RegisterDeath()
+    {
+        totalDeaths++;
+        RefreshUI();
+    }
+
+    public void RegisterShot(bool hit)
+    {
+        shotsFired++;
+        if (hit) shotsHit++;
         RefreshUI();
     }
 
     public void ResetCurrentScore()
     {
         currentScore = 0;
+        totalKills = 0;
+        totalDeaths = 0;
+        shotsFired = 0;
+        shotsHit = 0;
         RefreshUI();
     }
 
@@ -73,12 +104,9 @@ public class ScoreManager : MonoBehaviour
         if (score <= 0) return;
 
         List<int> scores = GetTopScores();
-
-        // Update top entry if current run beat an existing slot or add new run score
         scores.Add(score);
         scores.Sort((a, b) => b.CompareTo(a));
 
-        // Remove duplicate consecutive identical scores from mid-run updates
         List<int> uniqueTop = new List<int>();
         for (int i = 0; i < scores.Count; i++)
         {
@@ -112,6 +140,18 @@ public class ScoreManager : MonoBehaviour
     {
         if (hudScoreText != null)
             hudScoreText.text = $"Score: {currentScore}";
+
+        if (kdStatsText != null)
+        {
+            float kdRatio = totalDeaths > 0 ? (float)totalKills / totalDeaths : totalKills;
+            kdStatsText.text = $"K/D: {totalKills} / {totalDeaths} ({kdRatio:F2})";
+        }
+
+        if (accuracyText != null)
+        {
+            float accPercent = shotsFired > 0 ? ((float)shotsHit / shotsFired) * 100f : 0f;
+            accuracyText.text = $"Accuracy: {accPercent:F1}%";
+        }
 
         if (leaderboardText != null)
         {
